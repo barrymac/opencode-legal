@@ -1,0 +1,41 @@
+{
+  "name": "opencode-legal",
+  "version": "0.1.0",
+  "description": "OpenCode V2 legal agent harness plugin — deterministic live deadline clocks, Closure-on-Receipt write guards, CNJ/citation validation, counsel disclosure firewall, continuous Hohfeldian microformat enmeshment, and a read-only legal-auditor subagent. Built for neurOS POSIX knowledge mounts (works standalone too).",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/barrymac/opencode-legal.git"
+  },
+  "homepage": "https://github.com/barrymac/opencode-legal",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "legal-ai",
+    "legal-tech",
+    "hohfeld",
+    "bfo",
+    "occurrents",
+    "knowledge-graph",
+    "neuros"
+  ],
+  "exports": {
+    ".": "./src/index.js",
+    "./core": "./src/core.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/core.test.mjs"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": ">=2.0.0"
+  }
+}
