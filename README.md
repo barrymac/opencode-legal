@@ -48,12 +48,13 @@ Appends an actionable `[LEGAL ENMESHMENT AUDIT]` note right onto the tool output
 ### 4. Cold-Eyed Read-Only `legal-auditor` Subagent (`ctx.agent.transform`)
 Registers a dedicated `legal-auditor` subagent for pre-flight verification of citations, verbatim statutory quotes, protocol receipts, business-day calculations, Closure-on-Receipt proofs, and counsel disclosure hygiene.
 
-### 5. Instant Runtime Toggle (`/legal-mode on | off | status | reset`)
+### 5. Instant Runtime Modes (`/legal-mode on | fast | off | status | reset`)
 Built for OpenCode V2's daemon + client architecture (where one background service serves both coding and legal workspaces):
-- **`/legal-mode on`** — activates all legal hooks for the current Location (persisted in `ctx.storage`).
-- **`/legal-mode off`** — suspends all legal hooks cleanly when doing coding work.
-- **`/legal-mode status`** — prints live active state, paths, and jurisdiction with zero LLM tokens.
-- **`/legal-mode reset`** — clears the override and returns to `defaultEnabled` / `autoActivateOnLegalMount`.
+- **`/legal-mode on`** *(alias: `enmesh`)* — full legal harness + continuous tag-as-you-go microformat saturation on every file touch.
+- **`/legal-mode fast`** *(aliases: `speed`, `quick`)* — **high-speed substrate retrieval mode** for urgent reference lookups (court, live calls, counsel replies): pauses tag-as-you-go enmeshment audits so the agent never stops to edit files mid-lookup, directs it straight to neurOS `by-query/` / `by-label/` / `by-dep/` / doors in minimum hops, while keeping `<live-legal-clocks>` and all hard write guards **ON**.
+- **`/legal-mode off`** — suspends all legal hooks cleanly for coding work.
+- **`/legal-mode status`** — prints live active mode, paths, and jurisdiction with zero LLM tokens.
+- **`/legal-mode reset`** — clears the override and returns to `defaultMode` / `autoActivateOnLegalMount`.
 
 ---
 

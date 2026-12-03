@@ -147,23 +147,41 @@ export function isLegalWorkspace(mattersRoot, knowledgeRoot) {
 }
 
 /**
- * Resolve initial enabled state for a Location:
+ * Resolve initial mode ("on" | "fast" | "off") for a Location:
  *   1. Explicit persisted /legal-mode toggle (ctx.storage) always wins
- *   2. Explicit defaultEnabled boolean option
- *   3. autoActivateOnLegalMount === true -> enable iff isLegalWorkspace()
- *   4. Otherwise true (backwards-compatible default)
+ *   2. Explicit defaultMode ("on" | "fast" | "off") or legacy defaultEnabled boolean
+ *   3. autoActivateOnLegalMount === true -> "on" iff isLegalWorkspace(), else "off"
+ *   4. Otherwise "on" (backwards-compatible default)
  */
-export function resolveInitialEnabled({
+export function normalizeMode(raw) {
+  if (raw === true) return "on";
+  if (raw === false) return "off";
+  const s = String(raw || "").trim().toLowerCase();
+  if (s === "on" || s === "enmesh" || s === "full" || s === "enable" || s === "true") return "on";
+  if (s === "fast" || s === "speed" || s === "quick" || s === "retrieve") return "fast";
+  if (s === "off" || s === "disable" || s === "false") return "off";
+  return null;
+}
+
+export function resolveInitialMode({
+  persistedMode,
   persistedEnabled,
+  defaultMode,
   defaultEnabled,
   autoActivateOnLegalMount = false,
   mattersRoot,
   knowledgeRoot,
 } = {}) {
-  if (typeof persistedEnabled === "boolean") return persistedEnabled;
-  if (typeof defaultEnabled === "boolean") return defaultEnabled;
-  if (autoActivateOnLegalMount === true) return isLegalWorkspace(mattersRoot, knowledgeRoot);
-  return true;
+  const fromPersisted = normalizeMode(persistedMode ?? persistedEnabled);
+  if (fromPersisted) return fromPersisted;
+  const fromDefault = normalizeMode(defaultMode ?? defaultEnabled);
+  if (fromDefault) return fromDefault;
+  if (autoActivateOnLegalMount === true) return isLegalWorkspace(mattersRoot, knowledgeRoot) ? "on" : "off";
+  return "on";
+}
+
+export function resolveInitialEnabled(opts = {}) {
+  return resolveInitialMode(opts) !== "off";
 }
 
 /**
@@ -538,6 +556,7 @@ export function buildLiveClocksBanner({
   warningBusinessDays = 5,
   maxItems = 8,
   exportsDirName = "exports",
+  mode = "on",
 } = {}) {
   const deadlineFiles = [];
   const seenNames = new Set();
@@ -646,13 +665,15 @@ export function buildLiveClocksBanner({
   open.sort((a, b) => (a.bdays ?? 99999) - (b.bdays ?? 99999));
 
   const lines = [
-    `<live-legal-clocks date="${todayIso}" open="${open.length}" closed="${closedCount}" tolled="${tolledCount}">`,
+    `<live-legal-clocks date="${todayIso}" mode="${mode}" open="${open.length}" closed="${closedCount}" tolled="${tolledCount}">`,
   ];
 
   if (open.length === 0) {
     lines.push(
-      `No open *.deadline.md clocks minted yet (closed=${closedCount}, tolled=${tolledCount}). ` +
-        `Whenever you identify a statutory/judicial/contractual deadline, court publication, or counsel obligation, mint *.deadline.md + *.event.md immediately.`,
+      mode === "fast"
+        ? `No open *.deadline.md clocks minted yet (closed=${closedCount}, tolled=${tolledCount}).`
+        : `No open *.deadline.md clocks minted yet (closed=${closedCount}, tolled=${tolledCount}). ` +
+            `Whenever you identify a statutory/judicial/contractual deadline, court publication, or counsel obligation, mint *.deadline.md + *.event.md immediately.`,
     );
   } else {
     for (const d of open.slice(0, maxItems)) {
@@ -672,11 +693,22 @@ export function buildLiveClocksBanner({
     }
   }
 
-  lines.push(
-    `CONTINUOUS ENMESHMENT LAW: Every mutable legal file you read or write is audited for microformat saturation. ` +
-      `Enrich sparse files in place (exact filenames + reciprocal backlinks), NEVER edit immutable primary court exports, and NEVER close a deadline without a receipted *.event.md carrying [[proven-by:...]].`,
-    `</live-legal-clocks>`,
-  );
+  if (mode === "fast") {
+    const kHint = knowledgeRoot || "<KNOWLEDGE_MOUNT>";
+    lines.push(
+      `HIGH-SPEED SUBSTRATE RETRIEVAL MODE: Answer with exact primary-source citations (filename, docket/protocol ID, page/article, verbatim quote, exact date) in minimum hops. ` +
+        `Hit the substrate FIRST instead of grepping raw trees: ` +
+        `\`cat "${kHint}/by-query/<question>"\`, \`cat "${kHint}/by-label/<file>"\`, \`ls "${kHint}/{deadlines,events,conditions,claims,briefs,filings}/"\`, \`ls "${kHint}/by-dep/<uuid>/{SATISFIED_BY,STARTED_BY,AUTHORISED_BY,EVIDENCED_BY,PROVEN_BY}/"\`. ` +
+        `Tag-as-you-go enmeshment is PAUSED — do NOT stop to edit/tag files during this lookup (all write guards remain active; switch back with /legal-mode on).`,
+      `</live-legal-clocks>`,
+    );
+  } else {
+    lines.push(
+      `CONTINUOUS ENMESHMENT LAW: Every mutable legal file you read or write is audited for microformat saturation. ` +
+        `Enrich sparse files in place (exact filenames + reciprocal backlinks), NEVER edit immutable primary court exports, and NEVER close a deadline without a receipted *.event.md carrying [[proven-by:...]].`,
+      `</live-legal-clocks>`,
+    );
+  }
 
   return lines.join("\n");
 }

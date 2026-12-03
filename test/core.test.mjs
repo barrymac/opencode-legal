@@ -12,7 +12,9 @@ import {
   findInvalidCnjNumbers,
   isImmutableCourtExport,
   isLegalWorkspace,
+  normalizeMode,
   resolveInitialEnabled,
+  resolveInitialMode,
   validateBashCommand,
   validateCnjNumber,
   validateWriteGuard,
@@ -223,6 +225,25 @@ test("autoActivateOnLegalMount & persisted /legal-mode toggle precedence", () =>
       }),
       false,
     );
+
+    // High-speed retrieval mode ("fast") normalization, persistence, and substrate-first banner
+    assert.equal(normalizeMode("fast"), "fast");
+    assert.equal(normalizeMode("speed"), "fast");
+    assert.equal(normalizeMode("enmesh"), "on");
+    assert.equal(
+      resolveInitialMode({ persistedMode: "fast", defaultMode: "on", mattersRoot: legalDir }),
+      "fast",
+    );
+    const fastBanner = buildLiveClocksBanner({
+      knowledgeRoot: "/mnt/legal-demo",
+      mattersRoot: legalDir,
+      todayIso: "2026-12-03",
+      mode: "fast",
+    });
+    assert.match(fastBanner, /mode="fast"/);
+    assert.match(fastBanner, /HIGH-SPEED SUBSTRATE RETRIEVAL MODE/);
+    assert.match(fastBanner, /\/mnt\/legal-demo\/by-query\//);
+    assert.doesNotMatch(fastBanner, /CONTINUOUS ENMESHMENT LAW/);
   } finally {
     fs.rmSync(codeDir, { recursive: true, force: true });
     fs.rmSync(legalDir, { recursive: true, force: true });
