@@ -4,6 +4,7 @@ import {
   auditEnmeshment,
   buildLiveClocksBanner,
   discoverKnowledgeRoot,
+  resolveInitialEnabled,
   validateBashCommand,
   validateWriteGuard,
 } from "./core.js";
@@ -50,8 +51,79 @@ export default Plugin.define({
     const enableEnmeshmentAudit = opts.enableEnmeshmentAudit !== false;
     const enableAuditorAgent = opts.enableAuditorAgent !== false;
 
+    const storageKey = `enabled:${ctx.location?.directory || "default"}`;
+    let persistedEnabled;
+    try {
+      const stored = await ctx.storage.get(storageKey);
+      if (typeof stored === "boolean") persistedEnabled = stored;
+    } catch {
+      // storage optional
+    }
+
+    let enabled = resolveInitialEnabled({
+      persistedEnabled,
+      defaultEnabled: typeof opts.defaultEnabled === "boolean" ? opts.defaultEnabled : undefined,
+      autoActivateOnLegalMount: opts.autoActivateOnLegalMount === true,
+      mattersRoot,
+      knowledgeRoot,
+    });
+
+    const formatStatus = () =>
+      [
+        `opencode-legal: **${enabled ? "ON" : "OFF"}**`,
+        `- location: \`${ctx.location?.directory || "unknown"}\``,
+        `- mattersRoot: \`${mattersRoot || "none"}\``,
+        `- knowledgeRoot: \`${knowledgeRoot || "none (standalone markdown mode)"}\``,
+        `- jurisdiction: \`${jurisdiction}\` | warningBusinessDays: \`${warningBusinessDays}\``,
+        `- enmeshmentAudit: \`${enableEnmeshmentAudit}\` | legal-auditor: \`${enableAuditorAgent}\``,
+      ].join("\n");
+
+    // 0. /legal-mode [on|off|status] slash command (persisted per Location)
+    await ctx.command.transform((editor) => {
+      editor.add({
+        name: "legal-mode",
+        description: "Toggle opencode-legal harness on or off for this workspace: /legal-mode [on|off|status]",
+        execute: async ({ sessionID, prompt }) => {
+          const arg = String(prompt?.text || "").trim().toLowerCase().split(/\s+/)[0] || "status";
+          if (arg === "on" || arg === "enable" || arg === "true") {
+            enabled = true;
+            try {
+              await ctx.storage.set(storageKey, true);
+            } catch {
+              // ignore storage error
+            }
+          } else if (arg === "off" || arg === "disable" || arg === "false") {
+            enabled = false;
+            try {
+              await ctx.storage.set(storageKey, false);
+            } catch {
+              // ignore storage error
+            }
+          } else if (arg === "reset") {
+            try {
+              await ctx.storage.remove(storageKey);
+            } catch {
+              // ignore storage error
+            }
+            enabled = resolveInitialEnabled({
+              persistedEnabled: undefined,
+              defaultEnabled: typeof opts.defaultEnabled === "boolean" ? opts.defaultEnabled : undefined,
+              autoActivateOnLegalMount: opts.autoActivateOnLegalMount === true,
+              mattersRoot,
+              knowledgeRoot,
+            });
+          }
+          await ctx.session.synthetic({
+            sessionID,
+            text: formatStatus(),
+          });
+        },
+      });
+    });
+
     // 1. Pre-turn deterministic LIVE CLOCKS + Continuous Enmeshment injection
     await ctx.session.hook("context", (event) => {
+      if (!enabled) return;
       try {
         const banner = buildLiveClocksBanner({
           knowledgeRoot,
@@ -67,6 +139,7 @@ export default Plugin.define({
 
     // 2. Hard write & bash guards
     await ctx.tool.hook("execute.before", (event) => {
+      if (!enabled) return;
       const tool = String(event.tool || "").toLowerCase();
       const input = event.input || {};
 
@@ -110,6 +183,7 @@ export default Plugin.define({
     // 3. Continuous Microformat Saturation audit on every file read or write
     if (enableEnmeshmentAudit) {
       await ctx.tool.hook("execute.after", (event) => {
+        if (!enabled) return;
         if (event.status !== "completed") return;
         const tool = String(event.tool || "").toLowerCase();
         if (tool !== "read" && tool !== "write" && tool !== "edit") return;

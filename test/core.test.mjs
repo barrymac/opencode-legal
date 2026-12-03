@@ -11,6 +11,8 @@ import {
   discoverKnowledgeRoot,
   findInvalidCnjNumbers,
   isImmutableCourtExport,
+  isLegalWorkspace,
+  resolveInitialEnabled,
   validateBashCommand,
   validateCnjNumber,
   validateWriteGuard,
@@ -180,5 +182,49 @@ test("LIVE CLOCKS banner calculates business days and honors neurOS graph SATISF
     assert.doesNotMatch(b2, /2026-12-20-amber\.deadline\.md/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("autoActivateOnLegalMount & persisted /legal-mode toggle precedence", () => {
+  const codeDir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-code-"));
+  const legalDir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-legal-ws-"));
+  try {
+    fs.writeFileSync(path.join(legalDir, "2026-12-18-brief.deadline.md"), "[[deadline:b]]\n[[occurred:2026-12-18]]\n");
+
+    assert.equal(isLegalWorkspace(codeDir, null), false);
+    assert.equal(isLegalWorkspace(legalDir, null), true);
+
+    // autoActivateOnLegalMount: OFF in coding repo, ON in legal workspace
+    assert.equal(
+      resolveInitialEnabled({ autoActivateOnLegalMount: true, mattersRoot: codeDir, knowledgeRoot: null }),
+      false,
+    );
+    assert.equal(
+      resolveInitialEnabled({ autoActivateOnLegalMount: true, mattersRoot: legalDir, knowledgeRoot: null }),
+      true,
+    );
+
+    // Explicit /legal-mode persisted state overrides auto-detect and defaultEnabled
+    assert.equal(
+      resolveInitialEnabled({
+        persistedEnabled: true,
+        autoActivateOnLegalMount: true,
+        mattersRoot: codeDir,
+        knowledgeRoot: null,
+      }),
+      true,
+    );
+    assert.equal(
+      resolveInitialEnabled({
+        persistedEnabled: false,
+        defaultEnabled: true,
+        mattersRoot: legalDir,
+        knowledgeRoot: null,
+      }),
+      false,
+    );
+  } finally {
+    fs.rmSync(codeDir, { recursive: true, force: true });
+    fs.rmSync(legalDir, { recursive: true, force: true });
   }
 });

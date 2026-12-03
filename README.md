@@ -48,11 +48,21 @@ Appends an actionable `[LEGAL ENMESHMENT AUDIT]` note right onto the tool output
 ### 4. Cold-Eyed Read-Only `legal-auditor` Subagent (`ctx.agent.transform`)
 Registers a dedicated `legal-auditor` subagent for pre-flight verification of citations, verbatim statutory quotes, protocol receipts, business-day calculations, Closure-on-Receipt proofs, and counsel disclosure hygiene.
 
+### 5. Instant Runtime Toggle (`/legal-mode on | off | status | reset`)
+Built for OpenCode V2's daemon + client architecture (where one background service serves both coding and legal workspaces):
+- **`/legal-mode on`** — activates all legal hooks for the current Location (persisted in `ctx.storage`).
+- **`/legal-mode off`** — suspends all legal hooks cleanly when doing coding work.
+- **`/legal-mode status`** — prints live active state, paths, and jurisdiction with zero LLM tokens.
+- **`/legal-mode reset`** — clears the override and returns to `defaultEnabled` / `autoActivateOnLegalMount`.
+
 ---
 
-## Install & Configure (OpenCode V2)
+## Install & Configure (OpenCode V2 Daemon + Client)
 
-Clone locally (or install once published to npm) and reference the plugin directory in `opencode.jsonc`:
+OpenCode V2 runs a shared background service and loads plugins **per Location** (working directory). Choose either:
+
+- **Workspace-local (recommended):** put the plugin block in `<your-legal-workspace>/.opencode/opencode.jsonc` — active only in your legal workspace, never loaded in coding repos.
+- **Global with auto-detect + `/legal-mode`:** put it in `~/.config/opencode/opencode.jsonc` with `"autoActivateOnLegalMount": true` — automatically **ON** in any directory containing a `LEGAL_KNOWLEDGE` mount or `*.deadline.md`/`*.event.md`/`*.claim.md`/`*.matter.md` files, and **OFF** in coding repos, with `/legal-mode on|off` available anywhere.
 
 ```jsonc
 {
@@ -66,6 +76,7 @@ Clone locally (or install once published to npm) and reference the plugin direct
         "jurisdiction": "generic",
         "warningBusinessDays": 5,
         "exportsDirName": "exports",
+        "autoActivateOnLegalMount": true,
         "enableEnmeshmentAudit": true,
         "enableAuditorAgent": true
       }
@@ -83,6 +94,8 @@ Clone locally (or install once published to npm) and reference the plugin direct
 | `jurisdiction` | `"generic" \| "br-cnj"` | `"generic"` | Enables jurisdiction-specific validators (e.g. Brazilian CNJ Mod-97 checksum on `exports/*`) |
 | `warningBusinessDays` | `number` | `5` | Business-day threshold for escalating open deadlines from `AMBER` to `RED` |
 | `exportsDirName` | `string` | `"exports"` | Directory gated by the counsel disclosure & citation firewall |
+| `defaultEnabled` | `boolean` | `undefined` | Explicitly start `true` or `false` before `/legal-mode` toggles |
+| `autoActivateOnLegalMount` | `boolean` | `false` | When `true`, auto-enable only in workspaces with a legal knowledge mount or Hohfeldian/occurrent files (ideal for global daemon installs) |
 | `immutableExportPatterns` | `string[]` | `[]` | Extra regex patterns for read-only primary court export files |
 | `disclosureBlockPatterns` | `string[]` | `[]` | Extra regex patterns blocked from counsel-facing exports |
 | `enableEnmeshmentAudit` | `boolean` | `true` | Append continuous microformat saturation audits on every `.md` read/write |

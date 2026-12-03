@@ -1,6 +1,6 @@
 {
   "name": "opencode-legal",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OpenCode V2 legal agent harness plugin — deterministic live deadline clocks, Closure-on-Receipt write guards, CNJ/citation validation, counsel disclosure firewall, continuous Hohfeldian microformat enmeshment, and a read-only legal-auditor subagent. Built for neurOS POSIX knowledge mounts (works standalone too).",
   "type": "module",
   "license": "MIT",

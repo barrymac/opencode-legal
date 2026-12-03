@@ -110,6 +110,63 @@ export function discoverKnowledgeRoot(mattersRoot, configuredKnowledgeRoot) {
 }
 
 /**
+ * Heuristic check for autoActivateOnLegalMount: true when an explicit or
+ * discovered legal knowledge mount exists, or when mattersRoot contains any
+ * Hohfeldian/occurrent legal file (*.deadline.md, *.event.md, *.claim.md,
+ * *.matter.md) within depth 2.
+ */
+export function isLegalWorkspace(mattersRoot, knowledgeRoot) {
+  if (knowledgeRoot) {
+    try {
+      if (fs.existsSync(knowledgeRoot) && fs.statSync(knowledgeRoot).isDirectory()) return true;
+    } catch {
+      // ignore
+    }
+  }
+  if (!mattersRoot) return false;
+  const legalFileRe = /\.(deadline|event|condition|period|lapse|claim|matter)\.md$/i;
+  const queue = [{ dir: mattersRoot, depth: 0 }];
+  while (queue.length > 0) {
+    const { dir, depth } = queue.shift();
+    if (depth > 2) continue;
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const ent of entries) {
+      if (ent.name === ".git" || ent.name === "node_modules") continue;
+      if (ent.isFile() && legalFileRe.test(ent.name)) return true;
+      if (ent.isDirectory() && depth < 2) {
+        queue.push({ dir: path.join(dir, ent.name), depth: depth + 1 });
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolve initial enabled state for a Location:
+ *   1. Explicit persisted /legal-mode toggle (ctx.storage) always wins
+ *   2. Explicit defaultEnabled boolean option
+ *   3. autoActivateOnLegalMount === true -> enable iff isLegalWorkspace()
+ *   4. Otherwise true (backwards-compatible default)
+ */
+export function resolveInitialEnabled({
+  persistedEnabled,
+  defaultEnabled,
+  autoActivateOnLegalMount = false,
+  mattersRoot,
+  knowledgeRoot,
+} = {}) {
+  if (typeof persistedEnabled === "boolean") return persistedEnabled;
+  if (typeof defaultEnabled === "boolean") return defaultEnabled;
+  if (autoActivateOnLegalMount === true) return isLegalWorkspace(mattersRoot, knowledgeRoot);
+  return true;
+}
+
+/**
  * Detect immutable primary court export filenames (e.g. <docket>__<docHash>__*).
  */
 export function isImmutableCourtExport(filePath, extraPatterns = []) {
